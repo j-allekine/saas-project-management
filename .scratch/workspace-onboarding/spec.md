@@ -1,4 +1,4 @@
-o# Workspace Onboarding Slice
+# Workspace Onboarding Slice
 
 ## Goal
 

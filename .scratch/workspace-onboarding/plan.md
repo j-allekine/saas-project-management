@@ -1,7 +1,5 @@
 # Workspace Onboarding Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use `superpowers:executing-plans` to implement this plan task-by-task with review checkpoints.
-
 **Goal:** Let an authenticated User list and create Workspaces, automatically assigning the creator the `owner` membership role.
 
 **Architecture:** Add `workspaces` and `workspace_members` tables. Laravel exposes authenticated list/create endpoints; the create operation writes both records in one transaction. Next.js loads the User’s Workspaces on the dashboard and provides the empty-state creation form.
@@ -20,7 +18,6 @@
 - Do not add invitations, additional role management, ownership transfer, Projects, Tasks, slugs, billing, or deletion.
 - Follow existing invokable-controller, Form Request, Sanctum, and frontend API-helper patterns.
 - Pause after each slice for the learner to explain the flow and make a small change.
-- The repository has no usable root Git repository; do not add commit steps.
 
 ---
 
@@ -625,7 +622,7 @@ The learner explains:
 
 The learner makes one small change, such as changing the empty-state copy or the validation maximum, updates the relevant test/check, and restores the agreed behavior.
 
-After the focused tests, Pint, lint, build, and ownership checkpoint pass, ask whether to run the full backend suite with:
+After the focused tests, Pint, lint, build, and ownership checkpoint pass, run the full backend suite automatically:
 
 ```powershell
 Set-Location backend
