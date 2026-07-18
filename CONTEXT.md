@@ -32,18 +32,6 @@ _Avoid_: Board
 A unit of work tracked within a Project.
 _Avoid_: Ticket, issue, card
 
-**Code Ownership**:
-The creator can explain a slice's purpose and data flow, predict a failure case, modify a small behavior, and run and explain its tests before advancing.
-_Avoid_: Merely possessing or accepting generated code
-
-**Implementation Slice**:
-The smallest end-to-end increment that delivers one observable product behavior and can be understood, exercised, and tested independently.
-_Avoid_: A layer-only batch or a collection of unrelated behaviors
-
-**Slice Cycle**:
-The learning workflow for an Implementation Slice: define behavior, preview its data flow, predict the Laravel pieces, write a failing test, implement minimally, trace the result, make a learner-led change, and verify Code Ownership before advancing.
-_Avoid_: Advancing because generated code merely works
-
 **Authenticated Session**:
 The temporary signed-in state connecting a User's requests to that User after successful credential verification, until logout or expiration.
 _Avoid_: Treating a browser page or a password as the session
