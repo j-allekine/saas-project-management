@@ -1,0 +1,166 @@
+const backendUrl =
+  process.env.NEXT_PUBLIC_BACKEND_URL ?? "http://localhost:8000";
+
+export type AuthenticatedUser = {
+  name: string;
+  email: string;
+};
+
+export type Workspace = {
+  id: number;
+  name: string;
+  role: "owner" | "admin" | "member";
+};
+
+type ValidationErrorResponse = {
+  errors?: Record<string, string[]>;
+  message?: string;
+};
+
+export class ApiValidationError extends Error {
+  constructor(
+    message: string,
+    public readonly errors: Record<string, string[]>,
+  ) {
+    super(message);
+    this.name = "ApiValidationError";
+  }
+}
+
+function getCookie(name: string): string | null {
+  const cookie = document.cookie
+    .split("; ")
+    .find((currentCookie) => currentCookie.startsWith(name + "="));
+
+  return cookie ? cookie.slice(name.length + 1) : null;
+}
+
+async function getCsrfCookie(): Promise<void> {
+  const response = await fetch(backendUrl + "/sanctum/csrf-cookie", {
+    credentials: "include",
+    headers: {
+      Accept: "application/json",
+    },
+  });
+
+  if (!response.ok) {
+    throw new Error("Unable to initialize login security.");
+  }
+}
+
+async function getResponseError(
+  response: Response,
+): Promise<ApiValidationError> {
+  const body = (await response.json().catch(() => null)) as
+    | ValidationErrorResponse
+    | null;
+  const errors = body?.errors ?? {};
+  const validationMessage = Object.values(errors).flat()[0];
+
+  return new ApiValidationError(
+    validationMessage ?? body?.message ?? "Request failed.",
+    errors,
+  );
+}
+
+async function postJson(
+  path: string,
+  body: Record<string, string>,
+): Promise<Response> {
+  await getCsrfCookie();
+
+  const csrfToken = getCookie("XSRF-TOKEN");
+
+  return fetch(backendUrl + path, {
+    method: "POST",
+    credentials: "include",
+    headers: {
+      Accept: "application/json",
+      "Content-Type": "application/json",
+      ...(csrfToken ? { "X-XSRF-TOKEN": decodeURIComponent(csrfToken) } : {}),
+    },
+    body: JSON.stringify(body),
+  });
+}
+
+export async function login(email: string, password: string): Promise<void> {
+  const response = await postJson("/api/login", { email, password });
+
+  if (!response.ok) {
+    throw await getResponseError(response);
+  }
+}
+
+export async function register(
+  name: string,
+  email: string,
+  password: string,
+  passwordConfirmation: string,
+): Promise<void> {
+  const response = await postJson("/api/register", {
+    name,
+    email,
+    password,
+    password_confirmation: passwordConfirmation,
+  });
+
+  if (!response.ok) {
+    throw await getResponseError(response);
+  }
+}
+
+export async function getAuthenticatedUser(): Promise<AuthenticatedUser> {
+  const response = await fetch(backendUrl + "/api/user", {
+    credentials: "include",
+    headers: {
+      Accept: "application/json",
+    },
+  });
+
+  if (!response.ok) {
+    throw new Error("You are not authenticated.");
+  }
+
+  return (await response.json()) as AuthenticatedUser;
+}
+
+export async function getWorkspaces(): Promise<Workspace[]> {
+  const response = await fetch(backendUrl + "/api/workspaces", {
+    credentials: "include",
+    headers: {
+      Accept: "application/json",
+    },
+  });
+
+  if (!response.ok) {
+    throw new Error("Unable to load your workspaces.");
+  }
+
+  return (await response.json()) as Workspace[];
+}
+
+export async function createWorkspace(name: string): Promise<Workspace> {
+  const response = await postJson("/api/workspaces", { name });
+
+  if (!response.ok) {
+    throw await getResponseError(response);
+  }
+
+  return (await response.json()) as Workspace;
+}
+
+export async function logout(): Promise<void> {
+  const csrfToken = getCookie("XSRF-TOKEN");
+  const response = await fetch(backendUrl + "/api/logout", {
+    method: "POST",
+    credentials: "include",
+    headers: {
+      Accept: "application/json",
+      ...(csrfToken ? { "X-XSRF-TOKEN": decodeURIComponent(csrfToken) } : {}),
+    },
+  });
+
+  if (!response.ok) {
+    throw await getResponseError(response);
+  }
+}

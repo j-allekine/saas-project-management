@@ -23,48 +23,75 @@
 - Use `.scratch/<feature>/` for local specs and tickets.
 - Do not create unrelated documentation.
 
-## Learning Workflow — Mandatory
+## Lightweight Learning Overlay
 
-### Implementation slices
+This overlay supports learning without interrupting implementation momentum. It applies whether workflow skills are invoked or the work is performed manually.
 
-- Build one small, observable behavior per slice.
-- Keep each slice end-to-end: user action → frontend → API → persistence or response → UI.
-- Do not add unrelated features or speculative abstractions.
+### Before implementation
 
-### Decision and design gates
+- Inspect repository facts and the approved spec or ticket.
+- Summarize the exact slice and its main data flow.
+- Resolve required product or design decisions.
+- Obtain approval before writing application code.
+- Do not quiz the learner on implementation details before coding.
 
-- Inspect repository facts before asking questions.
-- Ask one decision at a time and provide a recommendation.
-- Before implementation, define behavior, API contract, data flow, failure cases, and testing seams.
-- Do not write application code until the user confirms shared understanding.
+### During implementation
 
-### TDD slice cycle
-
-For each behavior:
-
-1. Explain its purpose and unfamiliar concepts.
-2. Ask the learner to predict the Laravel and Next.js pieces.
-3. Write one failing test at the agreed public seam.
-4. Run it and explain the failure.
-5. Implement the smallest change.
-6. Run the focused test and explain the result.
-7. Trace the real request and data flow.
-8. Continue only after the current behavior is understood.
-
-### Code Ownership checkpoint
-
-Do not mark a slice complete until the learner can:
-
-- Explain its purpose plainly.
-- Trace request → validation → business logic → database or session → response → UI.
-- Predict at least one failure case.
-- Modify one small behavior personally.
-- Run and explain the relevant tests or checks.
-
-### Handoff and pause rules
-
-- Preserve current decisions, completed checks, teaching state, and the exact next step.
-- After a handoff, perform only the next pending step, then pause and explain.
-- Never advance merely because generated code works or tests pass.
-- Give hints before answers when checking understanding.
+- Let the selected skills own planning, TDD, implementation, and review.
+- Implement the approved slice continuously.
+- Explain unfamiliar concepts and meaningful design decisions when they first appear.
+- Do not pause after every file change, command, or test.
+- Pause only for an unresolved decision, unexpected result, blocker, or requested discussion.
+- Do not add unrelated behavior or speculative abstractions.
 - Treat tests as verification of public behavior, not runtime dependencies.
+
+### Post-implementation learning checkpoint
+
+After focused checks pass:
+
+1. Provide a compact implementation map.
+2. Ask no more than three short questions covering:
+   - the user-visible behavior;
+   - the main request and data flow;
+   - one important failure, security, isolation, or integrity case.
+3. Correct important misunderstandings without requiring perfect terminology.
+
+Do not require the learner to restate every implementation detail, filename, class, method, test, or status code.
+
+### Learner-owned change
+
+Require one small learner-owned modification per feature, not per implementation slice.
+
+The learner should:
+
+- make one meaningful but low-risk change;
+- run the relevant focused test or check;
+- explain briefly what changed and why the result is expected.
+
+### Full ownership review
+
+Use a deeper ownership review only for high-risk or architecture-critical behavior, including:
+
+- authentication and authorization;
+- tenant or Workspace isolation;
+- payments;
+- inventory or financial transactions;
+- destructive operations;
+- major architectural changes.
+
+### Code review and completion
+
+- Let `/implement` and `/code-review` follow their normal workflow.
+- The learner should understand important review findings and resulting changes.
+- Commit after required verification and review are complete.
+
+### Handoffs
+
+- Preserve completed work, current decisions, unresolved issues, learning state, and the exact next step.
+- After a handoff, continue from the recorded next step.
+- Do not repeat completed learning checkpoints unless the implementation materially changed.
+
+### Without workflow skills
+
+- Follow the same phase order around the approved spec, ticket, or explicitly agreed slice.
+- Do not create parallel ticket templates, review systems, or additional learning gates.
