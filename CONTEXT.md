@@ -16,6 +16,10 @@ _Avoid_: Account, login
 An isolated customer environment containing its Members and project-management data.
 _Avoid_: Tenant, account, organization
 
+**Current Workspace**:
+The accessible Workspace that the current page or request is scoped to. A User views one Current Workspace at a time.
+_Avoid_: Active Workspace when referring to the current interface or request scope
+
 **Member**:
 A User who can collaborate inside a Workspace.
 _Avoid_: Teammate, workspace user
