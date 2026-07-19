@@ -1,17 +1,31 @@
 "use client";
 
 import Link from "next/link";
-import { FormEvent, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 
-import { login } from "@/lib/api";
+import { getGoogleLoginUrl, login } from "@/lib/api";
 
 export default function LoginPage() {
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [errorMessage, setErrorMessage] = useState<string | null>(() =>
+    typeof window !== "undefined" &&
+    new URLSearchParams(window.location.search).get("error") ===
+      "google-authentication-failed"
+      ? "Google sign-in failed. Please try again."
+      : null,
+  );
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  useEffect(() => {
+    const error = new URLSearchParams(window.location.search).get("error");
+
+    if (error === "google-authentication-failed") {
+      window.history.replaceState({}, "", window.location.pathname);
+    }
+  }, []);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -38,7 +52,20 @@ export default function LoginPage() {
           Use the development User to continue.
         </p>
 
-        <form className="mt-8 space-y-5" onSubmit={handleSubmit}>
+        <a
+          className="mt-8 block w-full rounded-lg border border-zinc-300 px-4 py-2 text-center font-medium text-zinc-900 transition hover:bg-zinc-100"
+          href={getGoogleLoginUrl()}
+        >
+          Continue with Google
+        </a>
+
+        <div className="my-6 flex items-center gap-3 text-xs uppercase tracking-wide text-zinc-400">
+          <span className="h-px flex-1 bg-zinc-200" />
+          <span>or continue with password</span>
+          <span className="h-px flex-1 bg-zinc-200" />
+        </div>
+
+        <form className="space-y-5" onSubmit={handleSubmit}>
           <label className="block text-sm font-medium text-zinc-700">
             Email
             <input
