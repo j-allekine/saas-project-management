@@ -10,14 +10,8 @@ class LoginTest extends TestCase
 {
     use LazilyRefreshDatabase;
 
-    public function test_password_login_endpoint_is_unavailable_and_cannot_authenticate_a_user(): void
+    public function test_password_login_endpoint_is_unavailable_without_password_credentials(): void
     {
-        $user = User::factory()->create([
-            'email' => 'demo@example.com',
-            'password' => 'password',
-        ]);
-        $passwordHash = $user->password;
-
         $response = $this
             ->withHeader('Origin', 'http://localhost:3000')
             ->postJson('/api/login', [
@@ -28,7 +22,6 @@ class LoginTest extends TestCase
         $response->assertNotFound();
 
         $this->assertGuest();
-        $this->assertSame($passwordHash, $user->refresh()->password);
     }
 
     public function test_user_can_log_out_and_the_authenticated_session_is_invalidated(): void

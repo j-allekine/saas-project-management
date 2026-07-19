@@ -17,8 +17,6 @@ class RegisterTest extends TestCase
             ->postJson('/api/register', [
                 'name' => 'Ada Lovelace',
                 'email' => 'ada@example.com',
-                'password' => 'a-secure-password',
-                'password_confirmation' => 'a-secure-password',
             ]);
 
         $response->assertNotFound();

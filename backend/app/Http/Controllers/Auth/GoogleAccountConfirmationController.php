@@ -11,7 +11,6 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Str;
 
 class GoogleAccountConfirmationController extends Controller
 {
@@ -35,7 +34,6 @@ class GoogleAccountConfirmationController extends Controller
                 $user = new User([
                     'name' => $identity['name'],
                     'email' => $identity['email'],
-                    'password' => Str::random(64),
                     'google_id' => $identity['provider_id'],
                 ]);
                 $user->email_verified_at = now();

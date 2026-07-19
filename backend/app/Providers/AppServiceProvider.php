@@ -14,7 +14,11 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        // Laravel merges framework auth defaults into this application's config.
+        config([
+            'auth.passwords' => null,
+            'auth.password_timeout' => null,
+        ]);
     }
 
     /**
