@@ -263,6 +263,40 @@ class GoogleAuthenticationTest extends TestCase
         User::factory()->create(['google_id' => 'google-user-6']);
     }
 
+    public function test_google_authenticated_user_can_log_out_and_loses_api_access(): void
+    {
+        $user = User::factory()->create([
+            'google_id' => 'google-user-logout',
+        ]);
+
+        Socialite::fake('google', SocialiteUser::fake([
+            'id' => 'google-user-logout',
+            'name' => 'Logout User',
+            'email' => $user->email,
+            'email_verified' => true,
+        ]));
+
+        $this->get('/auth/google/callback')
+            ->assertRedirect('http://localhost:3000/dashboard');
+
+        $this->assertAuthenticatedAs($user);
+
+        $this->withHeader('Origin', 'http://localhost:3000')
+            ->postJson('/api/logout')
+            ->assertNoContent();
+
+        $this->assertGuest();
+
+        $this->withHeader('Origin', 'http://localhost:3000')
+            ->getJson('/api/user')
+            ->assertUnauthorized();
+
+        $this->assertGuest();
+
+        $this->getJson('/api/user')
+            ->assertUnauthorized();
+    }
+
     private function assertGoogleCallbackFailure(Throwable $failure): void
     {
         $user = User::factory()->create();
