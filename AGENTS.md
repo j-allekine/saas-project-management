@@ -12,6 +12,7 @@
 - Matt Pocock skills own process sequencing: clarify, specify, slice, implement, and review.
 - The approved spec or ticket owns required behavior and scope.
 - Laravel Boost owns Laravel conventions, version-specific documentation, Artisan, PHPUnit, and Pint practices.
+- When a Matt Pocock sub-agent reviews or designs Laravel code, include `backend/AGENTS.md` and the relevant Laravel Boost guidance in its brief. Laravel conventions and established project patterns override generic code-smell, deep-module, terminology, and ports-and-adapters heuristics.
 - Repository teaching rules own prediction, pause points, request/data-flow explanations, and Code Ownership checkpoints.
 - For Laravel code, Laravel and Boost guidance overrides generic workflow heuristics.
 - Follow `.agents/guidelines/implementation-workflow.md` when implementing tickets.
