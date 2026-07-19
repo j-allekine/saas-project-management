@@ -21,7 +21,7 @@ const googleAuthenticationFailureMessage =
 export type Workspace = {
   id: number;
   name: string;
-  role: "owner" | "admin" | "member";
+  role: "owner" | "member";
 };
 
 type ValidationErrorResponse = {
@@ -29,12 +29,23 @@ type ValidationErrorResponse = {
   message?: string;
 };
 
-export class ApiValidationError extends Error {
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    public readonly status: number,
+  ) {
+    super(message);
+    this.name = "ApiError";
+  }
+}
+
+export class ApiValidationError extends ApiError {
   constructor(
     message: string,
     public readonly errors: Record<string, string[]>,
+    status: number,
   ) {
-    super(message);
+    super(message, status);
     this.name = "ApiValidationError";
   }
 }
@@ -62,17 +73,22 @@ async function getCsrfCookie(): Promise<void> {
 
 async function getResponseError(
   response: Response,
-): Promise<ApiValidationError> {
+): Promise<ApiError> {
   const body = (await response.json().catch(() => null)) as
     | ValidationErrorResponse
     | null;
   const errors = body?.errors ?? {};
   const validationMessage = Object.values(errors).flat()[0];
 
-  return new ApiValidationError(
-    validationMessage ?? body?.message ?? "Request failed.",
-    errors,
-  );
+  if (Object.keys(errors).length > 0) {
+    return new ApiValidationError(
+      validationMessage ?? body?.message ?? "Request failed.",
+      errors,
+      response.status,
+    );
+  }
+
+  return new ApiError(body?.message ?? "Request failed.", response.status);
 }
 
 async function postJson(
@@ -162,6 +178,24 @@ export async function getWorkspaces(): Promise<Workspace[]> {
   }
 
   return (await response.json()) as Workspace[];
+}
+
+export async function getWorkspace(workspaceId: string): Promise<Workspace> {
+  const response = await fetch(
+    backendUrl + "/api/workspaces/" + encodeURIComponent(workspaceId),
+    {
+      credentials: "include",
+      headers: {
+        Accept: "application/json",
+      },
+    },
+  );
+
+  if (!response.ok) {
+    throw await getResponseError(response);
+  }
+
+  return (await response.json()) as Workspace;
 }
 
 export async function createWorkspace(name: string): Promise<Workspace> {

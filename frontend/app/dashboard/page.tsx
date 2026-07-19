@@ -1,6 +1,7 @@
 "use client";
 
 import { FormEvent, useEffect, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 
 import {
@@ -115,14 +116,16 @@ export default function DashboardPage() {
           ) : (
             <ul className="mt-5 grid gap-3 sm:grid-cols-2">
               {workspaces.map((workspace) => (
-                <li
-                  className="rounded-xl border border-zinc-200 p-4"
-                  key={workspace.id}
-                >
-                  <p className="font-medium text-zinc-900">{workspace.name}</p>
-                  <p className="mt-1 text-sm capitalize text-zinc-500">
-                    {workspace.role}
-                  </p>
+                <li className="rounded-xl border border-zinc-200" key={workspace.id}>
+                  <Link
+                    className="block rounded-xl p-4 transition hover:bg-zinc-50 focus:outline-none focus:ring-2 focus:ring-zinc-900 focus:ring-offset-2"
+                    href={`/workspaces/${workspace.id}`}
+                  >
+                    <p className="font-medium text-zinc-900">{workspace.name}</p>
+                    <p className="mt-1 text-sm capitalize text-zinc-500">
+                      {workspace.role}
+                    </p>
+                  </Link>
                 </li>
               ))}
             </ul>
