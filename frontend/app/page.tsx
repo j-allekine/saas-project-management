@@ -5,20 +5,24 @@ import { useEffect, useState } from "react";
 import { getGoogleLoginUrl } from "@/lib/api";
 
 export default function LoginPage() {
-  const [errorMessage] = useState<string | null>(() =>
-    typeof window !== "undefined" &&
-    new URLSearchParams(window.location.search).get("error") ===
-      "google-authentication-failed"
-      ? "Google sign-in failed. Please try again."
-      : null,
-  );
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   useEffect(() => {
-    const error = new URLSearchParams(window.location.search).get("error");
+    const timeoutId = window.setTimeout(() => {
+      const url = new URL(window.location.href);
 
-    if (error === "google-authentication-failed") {
-      window.history.replaceState({}, "", window.location.pathname);
-    }
+      if (url.searchParams.get("error") === "google-authentication-failed") {
+        setErrorMessage("Google sign-in failed. Please try again.");
+        url.searchParams.delete("error");
+        window.history.replaceState(
+          window.history.state,
+          "",
+          url.pathname + url.search + url.hash,
+        );
+      }
+    }, 0);
+
+    return () => window.clearTimeout(timeoutId);
   }, []);
 
   return (
