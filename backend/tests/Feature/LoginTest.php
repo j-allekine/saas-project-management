@@ -10,12 +10,13 @@ class LoginTest extends TestCase
 {
     use LazilyRefreshDatabase;
 
-    public function test_user_can_log_in_with_valid_credentials(): void
+    public function test_password_login_endpoint_is_unavailable_and_cannot_authenticate_a_user(): void
     {
         $user = User::factory()->create([
             'email' => 'demo@example.com',
             'password' => 'password',
         ]);
+        $passwordHash = $user->password;
 
         $response = $this
             ->withHeader('Origin', 'http://localhost:3000')
@@ -24,79 +25,18 @@ class LoginTest extends TestCase
                 'password' => 'password',
             ]);
 
-        $response
-            ->assertOk()
-            ->assertJson([
-                'user' => [
-                    'name' => $user->name,
-                    'email' => $user->email,
-                ],
-            ]);
-
-        $this->assertAuthenticatedAs($user);
-
-        $userResponse = $this
-            ->withHeader('Origin', 'http://localhost:3000')
-            ->getJson('/api/user');
-
-        $userResponse
-            ->assertOk()
-            ->assertJson([
-                'name' => $user->name,
-                'email' => $user->email,
-            ]);
-    }
-
-    public function test_user_cannot_log_in_with_invalid_credentials(): void
-    {
-        User::factory()->create([
-            'email' => 'demo@example.com',
-            'password' => 'password',
-        ]);
-
-        $response = $this
-            ->withHeader('Origin', 'http://localhost:3000')
-            ->postJson('/api/login', [
-                'email' => 'demo@example.com',
-                'password' => 'wrong-password',
-            ]);
-
-        $response
-            ->assertUnprocessable()
-            ->assertJsonValidationErrors([
-                'email' => 'These credentials do not match our records.',
-            ]);
+        $response->assertNotFound();
 
         $this->assertGuest();
+        $this->assertSame($passwordHash, $user->refresh()->password);
     }
 
-    public function test_login_requires_an_email_and_password(): void
+    public function test_user_can_log_out_and_the_authenticated_session_is_invalidated(): void
     {
-        $response = $this
-            ->withHeader('Origin', 'http://localhost:3000')
-            ->postJson('/api/login', []);
-
-        $response
-            ->assertUnprocessable()
-            ->assertJsonValidationErrors(['email', 'password']);
-
-        $this->assertGuest();
-    }
-
-    public function test_user_can_log_out(): void
-    {
-        User::factory()->create([
-            'email' => 'demo@example.com',
-            'password' => 'password',
-        ]);
-
-        $this
-            ->withHeader('Origin', 'http://localhost:3000')
-            ->postJson('/api/login', [
-                'email' => 'demo@example.com',
-                'password' => 'password',
-            ])
-            ->assertOk();
+        $user = User::factory()->create();
+        $this->actingAs($user);
+        $sessionId = session()->getId();
+        $csrfToken = session()->token();
 
         $logoutResponse = $this
             ->withHeader('Origin', 'http://localhost:3000')
@@ -105,6 +45,8 @@ class LoginTest extends TestCase
         $logoutResponse->assertNoContent();
 
         $this->assertGuest();
+        $this->assertNotSame($sessionId, session()->getId());
+        $this->assertNotSame($csrfToken, session()->token());
 
         $this
             ->withHeader('Origin', 'http://localhost:3000')

@@ -95,14 +95,6 @@ async function postJson(
   });
 }
 
-export async function login(email: string, password: string): Promise<void> {
-  const response = await postJson("/api/login", { email, password });
-
-  if (!response.ok) {
-    throw await getResponseError(response);
-  }
-}
-
 export async function getGoogleAccountConfirmation(): Promise<GoogleAccountConfirmation> {
   const response = await fetch(backendUrl + "/api/auth/google/confirmation", {
     credentials: "include",
@@ -136,24 +128,6 @@ export async function confirmGoogleAccount(): Promise<void> {
 
 export async function cancelGoogleAccountConfirmation(): Promise<void> {
   const response = await postJson("/api/auth/google/confirmation/cancel", {});
-
-  if (!response.ok) {
-    throw await getResponseError(response);
-  }
-}
-
-export async function register(
-  name: string,
-  email: string,
-  password: string,
-  passwordConfirmation: string,
-): Promise<void> {
-  const response = await postJson("/api/register", {
-    name,
-    email,
-    password,
-    password_confirmation: passwordConfirmation,
-  });
 
   if (!response.ok) {
     throw await getResponseError(response);

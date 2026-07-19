@@ -3,8 +3,6 @@
 use App\Http\Controllers\Auth\GoogleAccountCancellationController;
 use App\Http\Controllers\Auth\GoogleAccountConfirmationController;
 use App\Http\Controllers\Auth\GoogleConfirmationController;
-use App\Http\Controllers\Auth\LoginController;
-use App\Http\Controllers\Auth\RegisterController;
 use App\Http\Controllers\WorkspaceIndexController;
 use App\Http\Controllers\WorkspaceStoreController;
 use Illuminate\Http\JsonResponse;
@@ -15,8 +13,6 @@ use Illuminate\Support\Facades\Route;
 
 Route::get('/health', fn (): array => ['status' => 'ok']);
 
-Route::post('/login', LoginController::class)->middleware('throttle:5,1');
-Route::post('/register', RegisterController::class)->middleware('throttle:5,1');
 Route::get('/auth/google/confirmation', GoogleConfirmationController::class)->middleware('throttle:google-confirmation');
 Route::post('/auth/google/confirmation', GoogleAccountConfirmationController::class)->middleware('throttle:google-confirmation');
 Route::post('/auth/google/confirmation/cancel', GoogleAccountCancellationController::class)->middleware('throttle:google-confirmation');
