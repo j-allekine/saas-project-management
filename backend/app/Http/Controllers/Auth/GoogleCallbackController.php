@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Auth;
 
 use App\Auth\AuthenticateGoogleUser;
 use App\Auth\GoogleIdentityConflict;
+use App\Auth\PendingGoogleIdentity;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -20,10 +21,26 @@ class GoogleCallbackController extends Controller
     public function __invoke(Request $request): RedirectResponse
     {
         try {
-            $user = $this->authenticateGoogleUser->handle(Socialite::driver('google')->user());
+            $googleUser = Socialite::driver('google')->user();
+            $pendingIdentity = $this->authenticateGoogleUser->pendingIdentity($googleUser);
+
+            if ($pendingIdentity === null) {
+                return $this->failureRedirect();
+            }
+
+            $user = $this->authenticateGoogleUser->findUser($pendingIdentity);
 
             if (! $user) {
-                return $this->failureRedirect();
+                Auth::guard('web')->logout();
+                $request->session()->regenerate();
+
+                $request->session()->cache()->put(
+                    PendingGoogleIdentity::SESSION_CACHE_KEY,
+                    $pendingIdentity,
+                    PendingGoogleIdentity::EXPIRATION_SECONDS,
+                );
+
+                return redirect()->away(Str::finish((string) config('app.frontend_url'), '/').'auth/confirm');
             }
 
             Auth::login($user);
@@ -31,6 +48,10 @@ class GoogleCallbackController extends Controller
 
             return redirect()->away(Str::finish((string) config('app.frontend_url'), '/').'dashboard');
         } catch (Throwable $exception) {
+            if (! $exception instanceof GoogleIdentityConflict) {
+                report($exception);
+            }
+
             Log::warning('Google authentication failed.', [
                 'reason' => $exception instanceof GoogleIdentityConflict
                     ? 'identity_conflict'

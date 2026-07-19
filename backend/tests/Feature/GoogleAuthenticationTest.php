@@ -119,7 +119,7 @@ class GoogleAuthenticationTest extends TestCase
         $this->assertNull($user->refresh()->google_id);
     }
 
-    public function test_unknown_google_identity_is_not_authenticated_or_created(): void
+    public function test_unknown_google_identity_is_held_for_account_confirmation(): void
     {
         Socialite::fake('google', SocialiteUser::fake([
             'id' => 'google-user-4',
@@ -129,7 +129,7 @@ class GoogleAuthenticationTest extends TestCase
 
         $response = $this->get('/auth/google/callback');
 
-        $response->assertRedirect('http://localhost:3000/?error=google-authentication-failed');
+        $response->assertRedirect('http://localhost:3000/auth/confirm');
         $this->assertGuest();
         $this->assertNull(User::query()->where('email', 'unknown@example.com')->first());
     }

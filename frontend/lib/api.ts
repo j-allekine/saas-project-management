@@ -10,6 +10,11 @@ export type AuthenticatedUser = {
   email: string;
 };
 
+export type GoogleAccountConfirmation = {
+  name: string;
+  email: string;
+};
+
 export type Workspace = {
   id: number;
   name: string;
@@ -89,6 +94,45 @@ async function postJson(
 
 export async function login(email: string, password: string): Promise<void> {
   const response = await postJson("/api/login", { email, password });
+
+  if (!response.ok) {
+    throw await getResponseError(response);
+  }
+}
+
+export async function getGoogleAccountConfirmation(): Promise<GoogleAccountConfirmation> {
+  const response = await fetch(backendUrl + "/api/auth/google/confirmation", {
+    credentials: "include",
+    headers: {
+      Accept: "application/json",
+    },
+  });
+
+  if (!response.ok) {
+    if (response.status === 404) {
+      throw new Error("This Google account confirmation has expired.");
+    }
+
+    throw await getResponseError(response);
+  }
+
+  return (await response.json()) as GoogleAccountConfirmation;
+}
+
+export async function confirmGoogleAccount(): Promise<void> {
+  const response = await postJson("/api/auth/google/confirmation", {});
+
+  if (!response.ok) {
+    if (response.status === 404) {
+      throw new Error("This Google account confirmation has expired.");
+    }
+
+    throw await getResponseError(response);
+  }
+}
+
+export async function cancelGoogleAccountConfirmation(): Promise<void> {
+  const response = await postJson("/api/auth/google/confirmation/cancel", {});
 
   if (!response.ok) {
     throw await getResponseError(response);
