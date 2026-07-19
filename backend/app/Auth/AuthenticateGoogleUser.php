@@ -24,7 +24,7 @@ class AuthenticateGoogleUser
         $emailUser = User::query()->where('email', $identity['email'])->first();
 
         if ($providerUser && $emailUser && $providerUser->isNot($emailUser)) {
-            throw new GoogleIdentityConflict;
+            throw new GoogleIdentityConflict($identity['provider_id'], $providerUser, $emailUser);
         }
 
         $user = $providerUser ?? $emailUser;

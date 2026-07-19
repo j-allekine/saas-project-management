@@ -15,6 +15,9 @@ export type GoogleAccountConfirmation = {
   email: string;
 };
 
+const googleAuthenticationFailureMessage =
+  "Google sign-in failed. Please try again.";
+
 export type Workspace = {
   id: number;
   name: string;
@@ -110,7 +113,7 @@ export async function getGoogleAccountConfirmation(): Promise<GoogleAccountConfi
 
   if (!response.ok) {
     if (response.status === 404) {
-      throw new Error("This Google account confirmation has expired.");
+      throw new Error(googleAuthenticationFailureMessage);
     }
 
     throw await getResponseError(response);
@@ -124,7 +127,7 @@ export async function confirmGoogleAccount(): Promise<void> {
 
   if (!response.ok) {
     if (response.status === 404) {
-      throw new Error("This Google account confirmation has expired.");
+      throw new Error(googleAuthenticationFailureMessage);
     }
 
     throw await getResponseError(response);

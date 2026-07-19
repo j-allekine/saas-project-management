@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Auth\PendingGoogleIdentity;
 use App\Models\User;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
 use Illuminate\Support\Carbon;
@@ -86,8 +87,12 @@ class GoogleAccountConfirmationTest extends TestCase
 
         Carbon::setTestNow(now()->addMinutes(11));
 
-        $this->getConfirmation()->assertNotFound();
-        $this->postConfirmation()->assertNotFound();
+        $this->getConfirmation()
+            ->assertNotFound()
+            ->assertExactJson(['message' => PendingGoogleIdentity::FAILURE_MESSAGE]);
+        $this->postConfirmation()
+            ->assertNotFound()
+            ->assertExactJson(['message' => PendingGoogleIdentity::FAILURE_MESSAGE]);
 
         Carbon::setTestNow();
         $this->assertGuest();

@@ -17,9 +17,9 @@ Route::get('/health', fn (): array => ['status' => 'ok']);
 
 Route::post('/login', LoginController::class)->middleware('throttle:5,1');
 Route::post('/register', RegisterController::class)->middleware('throttle:5,1');
-Route::get('/auth/google/confirmation', GoogleConfirmationController::class);
-Route::post('/auth/google/confirmation', GoogleAccountConfirmationController::class)->middleware('throttle:5,1');
-Route::post('/auth/google/confirmation/cancel', GoogleAccountCancellationController::class)->middleware('throttle:5,1');
+Route::get('/auth/google/confirmation', GoogleConfirmationController::class)->middleware('throttle:google-confirmation');
+Route::post('/auth/google/confirmation', GoogleAccountConfirmationController::class)->middleware('throttle:google-confirmation');
+Route::post('/auth/google/confirmation/cancel', GoogleAccountCancellationController::class)->middleware('throttle:google-confirmation');
 Route::get('/workspaces', WorkspaceIndexController::class)->middleware('auth:sanctum');
 Route::post('/workspaces', WorkspaceStoreController::class)->middleware('auth:sanctum');
 

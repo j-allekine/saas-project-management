@@ -2,13 +2,19 @@
 
 namespace Tests\Feature;
 
+use App\Auth\PendingGoogleIdentity;
 use App\Models\User;
 use App\Models\Workspace;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
+use Illuminate\Support\Facades\Log;
+use InvalidArgumentException;
 use Laravel\Socialite\Facades\Socialite;
+use Laravel\Socialite\Two\InvalidStateException;
 use Laravel\Socialite\Two\User as SocialiteUser;
+use RuntimeException;
 use Tests\TestCase;
+use Throwable;
 
 class GoogleAuthenticationTest extends TestCase
 {
@@ -119,6 +125,67 @@ class GoogleAuthenticationTest extends TestCase
         $this->assertNull($user->refresh()->google_id);
     }
 
+    public function test_unverified_google_email_clears_an_existing_session_and_pending_identity(): void
+    {
+        $user = User::factory()->create();
+        $this->actingAs($user);
+        session()->cache()->put(PendingGoogleIdentity::SESSION_CACHE_KEY, [
+            'provider_id' => 'stale-provider',
+            'name' => 'Stale User',
+            'email' => 'stale@example.com',
+        ], PendingGoogleIdentity::EXPIRATION_SECONDS);
+
+        Socialite::fake('google', SocialiteUser::fake([
+            'id' => 'google-user-unverified',
+            'name' => 'Unverified User',
+            'email' => 'unverified@example.com',
+            'email_verified' => false,
+        ]));
+
+        $response = $this->get('/auth/google/callback');
+
+        $response->assertRedirect('http://localhost:3000/?error=google-authentication-failed');
+        $this->assertGuest();
+        $this->withHeader('Origin', 'http://localhost:3000')
+            ->getJson('/api/auth/google/confirmation')
+            ->assertNotFound();
+        $this->assertModelExists($user);
+    }
+
+    public function test_provider_failure_clears_temporary_identity_and_returns_a_generic_retryable_error(): void
+    {
+        $this->assertGoogleCallbackFailure(new RuntimeException('provider-secret'));
+    }
+
+    public function test_invalid_oauth_state_clears_temporary_identity_and_returns_a_generic_retryable_error(): void
+    {
+        $this->assertGoogleCallbackFailure(new InvalidStateException);
+    }
+
+    public function test_google_denial_clears_temporary_identity_and_returns_a_generic_retryable_error(): void
+    {
+        $user = User::factory()->create();
+        $this->actingAs($user);
+        session()->cache()->put(PendingGoogleIdentity::SESSION_CACHE_KEY, [
+            'provider_id' => 'stale-provider',
+            'name' => 'Stale User',
+            'email' => 'stale@example.com',
+        ], PendingGoogleIdentity::EXPIRATION_SECONDS);
+
+        $response = $this->get('/auth/google/callback?error=access_denied');
+
+        $response->assertRedirect('http://localhost:3000/?error=google-authentication-failed');
+        $this->assertGuest();
+        $this->withHeader('Origin', 'http://localhost:3000')
+            ->getJson('/api/auth/google/confirmation')
+            ->assertNotFound();
+    }
+
+    public function test_malformed_google_callback_clears_temporary_identity_and_returns_a_generic_retryable_error(): void
+    {
+        $this->assertGoogleCallbackFailure(new InvalidArgumentException('malformed-callback'));
+    }
+
     public function test_unknown_google_identity_is_held_for_account_confirmation(): void
     {
         Socialite::fake('google', SocialiteUser::fake([
@@ -159,6 +226,34 @@ class GoogleAuthenticationTest extends TestCase
         $this->assertNull($emailOwner->refresh()->google_id);
     }
 
+    public function test_google_identity_conflict_logs_structured_server_context_without_exposing_it_to_the_browser(): void
+    {
+        $providerOwner = User::factory()->create(['google_id' => 'google-user-structured']);
+        $emailOwner = User::factory()->create(['email' => 'email-owner-structured@example.com']);
+
+        Socialite::fake('google', SocialiteUser::fake([
+            'id' => 'google-user-structured',
+            'name' => 'Google Name',
+            'email' => 'email-owner-structured@example.com',
+            'email_verified' => true,
+        ]));
+        Log::spy();
+
+        $response = $this->get('/auth/google/callback');
+
+        $response->assertRedirect('http://localhost:3000/?error=google-authentication-failed');
+        $this->assertStringNotContainsString('google-user-structured', (string) $response->headers->get('Location'));
+        $this->assertStringNotContainsString((string) $providerOwner->getKey(), (string) $response->headers->get('Location'));
+        Log::shouldHaveReceived('warning')->once()->withArgs(function (string $message, array $context) use ($providerOwner, $emailOwner): bool {
+            return $context === [
+                'reason' => 'identity_conflict',
+                'provider_id' => 'google-user-structured',
+                'provider_user_id' => $providerOwner->getKey(),
+                'email_user_id' => $emailOwner->getKey(),
+            ];
+        });
+    }
+
     public function test_google_provider_id_is_unique(): void
     {
         User::factory()->create(['google_id' => 'google-user-6']);
@@ -166,5 +261,32 @@ class GoogleAuthenticationTest extends TestCase
         $this->expectException(QueryException::class);
 
         User::factory()->create(['google_id' => 'google-user-6']);
+    }
+
+    private function assertGoogleCallbackFailure(Throwable $failure): void
+    {
+        $user = User::factory()->create();
+        $this->actingAs($user);
+        session()->cache()->put(PendingGoogleIdentity::SESSION_CACHE_KEY, [
+            'provider_id' => 'stale-provider',
+            'name' => 'Stale User',
+            'email' => 'stale@example.com',
+        ], PendingGoogleIdentity::EXPIRATION_SECONDS);
+
+        Socialite::fake('google', function () use ($failure): never {
+            throw $failure;
+        });
+
+        $response = $this->get('/auth/google/callback');
+
+        $response->assertRedirect('http://localhost:3000/?error=google-authentication-failed');
+        if ($failure->getMessage() !== '') {
+            $this->assertStringNotContainsString($failure->getMessage(), (string) $response->headers->get('Location'));
+        }
+        $this->assertGuest();
+        $this->withHeader('Origin', 'http://localhost:3000')
+            ->getJson('/api/auth/google/confirmation')
+            ->assertNotFound();
+        $this->assertModelExists($user);
     }
 }

@@ -17,8 +17,10 @@ class GoogleConfirmationController extends Controller
         $identity = $request->session()->cache()->get(PendingGoogleIdentity::SESSION_CACHE_KEY);
 
         if (! is_array($identity)) {
+            $request->session()->cache()->forget(PendingGoogleIdentity::SESSION_CACHE_KEY);
+
             return response()->json([
-                'message' => 'Google account confirmation is no longer available.',
+                'message' => PendingGoogleIdentity::FAILURE_MESSAGE,
             ], 404);
         }
 
