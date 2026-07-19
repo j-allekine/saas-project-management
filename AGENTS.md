@@ -95,3 +95,17 @@ Use a deeper ownership review only for high-risk or architecture-critical behavi
 
 - Follow the same phase order around the approved spec, ticket, or explicitly agreed slice.
 - Do not create parallel ticket templates, review systems, or additional learning gates.
+
+## Agent skills
+
+### Issue tracker
+
+Issues are tracked in GitHub Issues. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+Use the default Matt Pocock triage vocabulary. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Use the single-context domain layout. See `docs/agents/domain.md`.
