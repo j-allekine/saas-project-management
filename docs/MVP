@@ -1,0 +1,370 @@
+# Project Management SaaS MVP 1
+
+## Status
+
+Approved product scope for the first usable collaboration release.
+
+This document is the source of truth for MVP 1 product behavior. Implementation details belong in architecture records and GitHub Issues.
+
+## Goal
+
+Deliver a usable project-management application where authenticated Users collaborate on Projects and Tasks inside isolated Workspaces.
+
+MVP 1 validates the collaboration workflow before billing is introduced.
+
+## Product Boundary
+
+MVP 1 includes:
+
+- Authentication
+- Multiple Workspaces per User
+- Workspace ownership and membership
+- Email invitations
+- Project creation and membership
+- Project Manager permissions
+- Task creation, assignment, and status management
+- Workspace and Project navigation
+- My Tasks
+- Archive and restore behavior
+- Essential invitation and assignment emails
+
+Subscription billing, trials, and Stripe integration are deferred.
+
+---
+
+## Users and Workspaces
+
+### Workspace access
+
+- A User may belong to multiple Workspaces.
+- Any authenticated User may create additional Workspaces.
+- A User becomes the Owner of each Workspace they create.
+- A new User who is not joining through an invitation is prompted to create their first Workspace after signing in.
+- A new User joining through an invitation may accept the invitation without creating another Workspace.
+- Only one Workspace is active in the interface at a time.
+- Users can switch between Workspaces they can access.
+- Workspace data must remain isolated from every other Workspace.
+
+### Workspace roles
+
+MVP 1 has two Workspace roles:
+
+- **Owner**
+- **Member**
+
+There is no separate Workspace Admin role.
+
+A Project Manager is a Project-level responsibility, not a third Workspace role.
+
+### Ownership
+
+- Every Workspace has exactly one Owner.
+- The Owner can access and manage every Project and Task in the Workspace, whether or not they are listed as a Project Member.
+- Ownership can be transferred only to an existing Workspace Member.
+- After transfer, the previous Owner becomes a regular Member.
+- The current Owner cannot leave the Workspace until ownership is transferred.
+- Only the Owner can rename the Workspace.
+
+### Workspace archiving
+
+- Only the Owner can archive a Workspace.
+- An archived Workspace remains visible but becomes read-only.
+- Only the Owner can restore an archived Workspace.
+- Permanent Workspace deletion is outside MVP 1.
+
+---
+
+## Invitations and Workspace Membership
+
+### Invitations
+
+- Only the Workspace Owner can invite people.
+- Invitations are sent to an email address.
+- Email comparison is case-insensitive.
+- Only one active pending invitation may exist for the same Workspace and email.
+- Re-sending an invitation invalidates the old invitation link and creates a new one.
+- Invitation links are single-use.
+- Invitations expire after seven days.
+- The Owner can revoke a pending invitation.
+- Revoked, expired, accepted, and superseded invitations cannot be accepted again.
+- The accepting account email must match the invited email.
+- Existing Users sign in and accept the invitation.
+- New Users create an account and then accept the invitation.
+- Accepting an invitation creates Workspace membership only.
+- Accepting an invitation does not automatically add the User to a Project.
+- A User already belonging to the Workspace cannot accept another invitation to it.
+
+### Leaving and removal
+
+- A regular Member can leave a Workspace voluntarily.
+- The Owner can remove a Member.
+- Leaving or removal removes the Member from every Project in that Workspace.
+- Tasks assigned to the departing Member remain but become unassigned.
+- Historical authorship remains preserved.
+- A Project Manager cannot leave or be removed until the Owner assigns a replacement.
+
+---
+
+## Projects
+
+### Project structure
+
+- A Workspace can contain multiple Projects.
+- Every Project belongs to exactly one Workspace.
+- A Project requires a name.
+- A Project description is optional.
+- Every active Project has exactly one Project Manager.
+
+### Project creation and management
+
+- Only the Workspace Owner can create a Project.
+- When creating a Project, the Owner is automatically added as a Project Member and becomes its initial Project Manager.
+- The Owner may later assign another eligible Workspace Member as Project Manager.
+- The replacement Project Manager automatically becomes a Project Member when necessary.
+- The Project Manager must belong to both the Workspace and the Project.
+- The Owner and the Project Manager can edit the Project.
+- The Owner can access every Project in the Workspace.
+- Regular Members can access only Projects they have joined.
+
+### Project membership
+
+- The Owner and the Project Manager can add existing Workspace Members to the Project.
+- The Owner and the Project Manager can remove Project Members.
+- A regular Project Member can leave the Project voluntarily.
+- Removing or leaving a Project unassigns that User's Tasks in that Project.
+- The current Project Manager cannot leave or be removed until a replacement is assigned.
+- All Project Members can see every Task in the Project.
+
+### Project archiving
+
+- The Owner and the Project Manager can archive and restore a Project.
+- An archived Project becomes read-only.
+- Archived Projects are excluded from normal active views.
+- A Project cannot be restored while its Workspace remains archived.
+- Permanent Project deletion is outside MVP 1.
+
+---
+
+## Tasks
+
+### Task structure
+
+- Every Task belongs to exactly one Project.
+- Every Task records its creator for historical authorship.
+- A Task requires a title.
+- A Task may have:
+  - A description
+  - One assignee
+  - A due date
+- Unassigned Tasks are allowed.
+- The assignee must belong to both the Workspace and the Project.
+
+### Task permissions
+
+The Workspace Owner can view and manage every Task in the Workspace, whether or not they are listed as a Project Member.
+
+Any Project Member can:
+
+- Create a Task
+- View every Task in the Project
+- Edit the title
+- Edit the description
+- Edit the due date
+- Assign or reassign the Task
+- Change the status
+- Complete the Task
+- Reopen the Task
+
+Only the Workspace Owner or the Project Manager can:
+
+- Archive a Task
+- Restore an archived Task
+
+Users outside the Project cannot view or modify its Tasks unless they are the Workspace Owner.
+
+### Task statuses
+
+MVP 1 uses three statuses:
+
+- **To Do**
+- **In Progress**
+- **Done**
+
+Rules:
+
+- Any status may move directly to another status.
+- Moving a Task to Done marks it completed.
+- Moving a completed Task away from Done reopens it.
+- No approval workflow is required.
+- A Task is overdue when its due date has passed and its status is not Done.
+
+### Task archiving
+
+- Archived Tasks are excluded from normal Project and My Tasks views.
+- Archived Tasks remain stored and read-only.
+- Restoring a Task returns it to its previous Project and status.
+- A Task cannot be restored while its Project or Workspace remains archived.
+- Permanent Task deletion is outside MVP 1.
+
+---
+
+## Navigation and Core Screens
+
+### Workspace navigation
+
+- The application opens in the User's last active Workspace.
+- A Workspace switcher lists all active Workspaces the User can access.
+- Archived Workspaces appear in a separate archive view.
+
+### Main navigation
+
+The main navigation contains:
+
+- My Tasks
+- Projects
+- Workspace Members
+- Workspace Settings
+
+### Projects view
+
+- The Projects page shows active Projects the User can access.
+- Archived Projects are available through a separate filter.
+- Opening a Project shows:
+  - Project name
+  - Project description
+  - Project Manager
+  - Project Members
+  - Tasks grouped by status
+
+### Task board
+
+The primary Project task interface is a simple board with:
+
+- To Do
+- In Progress
+- Done
+
+Dragging a Task between columns changes its status.
+
+Manual ordering inside columns is not required for MVP 1.
+
+Within each status column, Tasks are ordered by:
+
+1. Due date ascending
+2. Tasks without due dates last
+3. Newest created first when due dates match
+
+### My Tasks
+
+- My Tasks shows Tasks assigned to the current User across accessible active Projects.
+- My Tasks is a filter, not an authorization boundary.
+- It excludes Done and archived Tasks by default.
+- Users can optionally include completed Tasks.
+
+No analytics dashboard or reporting screen is required for MVP 1.
+
+---
+
+## Archive and Retention Rules
+
+- Archiving is preferred over permanent deletion.
+- Archived records remain stored.
+- Archived records are excluded from normal active views.
+- Archived records are available through archive views or filters.
+- Archived Workspaces, Projects, and Tasks are read-only.
+- Invitations retain statuses such as pending, accepted, expired, revoked, and superseded.
+- Removed membership records remain available for historical integrity.
+- Task creator history remains after a User leaves.
+- Task assignment becomes empty after the assignee leaves.
+- Automated retention periods are outside MVP 1.
+- Permanent deletion is outside MVP 1.
+
+---
+
+## Notifications
+
+MVP 1 requires:
+
+- Workspace invitation email
+- Email when a User is initially assigned a Task
+- Email when a Task is reassigned to a User
+
+MVP 1 does not require:
+
+- Email for ordinary Task edits
+- Automated due-date reminders
+- Daily or weekly digests
+- An in-app notification center
+- Membership-removal emails
+- Billing emails
+
+Product state remains discoverable through the application interface.
+
+---
+
+## Out of Scope
+
+The following are outside MVP 1:
+
+- Subscription billing
+- Free trials
+- Stripe integration
+- Multiple pricing tiers
+- Per-seat or usage pricing
+- Coupons
+- Complex entitlement rules
+- Task priorities
+- Labels
+- Comments
+- Attachments
+- Subtasks
+- Dependencies
+- Custom Task workflows
+- Custom statuses
+- Advanced reporting
+- Analytics dashboards
+- Automation
+- External integrations
+- Platform-operator administration UI
+- Permanent deletion
+- Automated retention policies
+- In-app notification center
+- Due-date reminder system
+
+---
+
+## MVP 1 Success Criteria
+
+MVP 1 is complete when a User can:
+
+1. Sign in.
+2. Create a Workspace.
+3. Create additional Workspaces.
+4. Switch between accessible Workspaces.
+5. Invite and manage Workspace Members.
+6. Transfer Workspace ownership safely.
+7. Rename a Workspace as its Owner.
+8. Create and manage Projects.
+9. Add and remove Project Members.
+10. Assign or replace a Project Manager.
+11. Create, edit, assign, complete, reopen, archive, and restore Tasks.
+12. Move Tasks between To Do, In Progress, and Done.
+13. View assigned Tasks through My Tasks.
+14. Archive and restore Workspaces, Projects, and Tasks.
+15. Use the product without crossing Workspace or Project access boundaries.
+
+---
+
+## Deferred Phase
+
+A later commercial phase may add:
+
+- One Workspace-level subscription
+- One paid plan
+- Optional trial
+- Stripe Checkout
+- Stripe Customer Portal
+- Stripe webhook synchronization
+- Read-only behavior after trial or subscription expiration
+
+These decisions are intentionally deferred until the collaboration workflow is implemented and validated.

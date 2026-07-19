@@ -1,0 +1,635 @@
+# Architecture Overview
+
+## Status and Purpose
+
+This document describes the target architecture for Project Management SaaS MVP 1.
+
+It is a high-level map of:
+
+- The system and its external dependencies
+- The applications and runtime processes inside the system
+- Responsibility and security boundaries
+- Important runtime flows
+- Cross-cutting architectural concepts
+- Quality goals, risks, and unresolved decisions
+
+It intentionally does **not** define exact database columns, class names, feature folder layouts, hosting vendors, or implementation steps.
+
+Use the following sources of truth:
+
+- `docs/MVP.md` for approved product behavior
+- `CONTEXT.md` for domain vocabulary
+- Approved specifications and GitHub Issues for feature-level implementation
+- Existing `.scratch/<feature>/` records until they are explicitly migrated
+- `docs/adr/` for durable, surprising, or difficult-to-reverse architecture decisions
+
+---
+
+## Architecture Goals
+
+These are the highest-priority qualities driving the architecture.
+
+| Priority | Quality goal | Architectural expectation |
+|---|---|---|
+| 1 | Workspace isolation | A User cannot read or modify data belonging to an inaccessible Workspace or Project, even when supplying a valid record identifier. |
+| 2 | Data integrity | Multi-record operations either complete fully or leave the domain unchanged. Ownership, management, membership, invitation, and archive invariants remain valid. |
+| 3 | Maintainability | Features follow normal Laravel and Next.js conventions and are delivered as understandable end-to-end slices rather than through unnecessary custom layers. |
+| 4 | Operability | Production can expose health information, log failures, run controlled migrations, process background work, and recover application data from backups. |
+| 5 | Simplicity | The MVP avoids distributed systems and infrastructure that are not required by its scale or approved behavior. |
+
+No formal performance or availability target has been approved yet. Such targets should be added when deployment expectations are known.
+
+---
+
+## Established Constraints
+
+The following choices are already established by the repository or approved MVP scope:
+
+- One Git repository contains `frontend/` and `backend/`.
+- The frontend is a Next.js application.
+- The backend is a Laravel JSON API.
+- The browser is the first-party client.
+- Google provides external identity.
+- Laravel Sanctum provides session-cookie authentication for the first-party frontend.
+- Persistent domain data uses a relational database.
+- Workspace isolation is enforced inside the application.
+- Billing and subscription architecture are outside MVP 1.
+- New dependencies and new structural layers require approval.
+
+Production hosting, database, queue, cache, and email vendors are not selected here.
+
+---
+
+## System Context
+
+This view treats the product as one software system and shows only its Users and external systems.
+
+```mermaid
+flowchart LR
+    U[User]
+    S[Project Management SaaS]
+    G[Google Identity]
+    E[Transactional Email Service]
+
+    U -->|Uses| S
+    S -->|Authenticates through| G
+    S -->|Requests email delivery| E
+    E -->|Delivers invitations and assignment emails| U
+```
+
+### External actors and systems
+
+| Element | Relationship to the product |
+|---|---|
+| User | Creates or joins Workspaces and collaborates through Projects and Tasks |
+| Google Identity | Verifies the external identity used during sign-in |
+| Transactional Email Service | Delivers invitation and Task-assignment emails |
+
+---
+
+## Container View
+
+This view shows the major applications, processes, and data stores inside the product boundary.
+
+```mermaid
+flowchart LR
+    U[User]
+    B[Web Browser]
+
+    subgraph SaaS[Project Management SaaS]
+        F[Next.js Frontend]
+        A[Laravel API]
+        W[Laravel Worker]
+        D[(Relational Database)]
+        Q[(Queue Backend)]
+    end
+
+    G[Google Identity]
+    E[Transactional Email Service]
+
+    U --> B
+    B -->|Loads and uses| F
+    B -->|JSON over HTTPS with session cookie| A
+    A -->|Reads and writes| D
+    A -->|Enqueues deferred work| Q
+    W -->|Consumes work| Q
+    W -->|Reads committed data when needed| D
+    A -->|OAuth flow| G
+    W -->|Sends email| E
+```
+
+### Containers
+
+| Container | Responsibility |
+|---|---|
+| Next.js frontend | Pages, layouts, forms, navigation, and interactive presentation |
+| Laravel API | Authentication, authorization, validation, business rules, transactions, persistence, and API responses |
+| Laravel worker | Executes deferred backend work such as transactional email delivery |
+| Relational database | Stores application data and other configured persistent Laravel data |
+| Queue backend | Holds deferred work until a worker processes it |
+
+The Laravel API and worker use the same backend codebase but run as different processes.
+
+The queue may use the relational database or another supported backend. This document does not select the production queue technology.
+
+---
+
+## Repository View
+
+```text
+backend/                  Laravel application
+frontend/                 Next.js application
+docs/MVP.md               Approved MVP product behavior
+docs/architecture/        High-level architecture documentation
+docs/adr/                 Architecture Decision Records
+.scratch/                 Existing feature records until migrated
+```
+
+### Guidance ownership
+
+- Root `AGENTS.md` owns repository-wide workflow.
+- `backend/AGENTS.md` and Laravel Boost own Laravel-specific conventions.
+- `frontend/AGENTS.md` owns Next.js-specific conventions.
+- Approved specifications and tickets own feature implementation scope.
+
+---
+
+## Solution Strategy
+
+| Goal | Strategy |
+|---|---|
+| Clear separation | Next.js owns presentation; Laravel owns the domain and persistent state. |
+| Secure first-party authentication | Google OAuth establishes identity; Sanctum uses Laravel session cookies and CSRF protection for API requests. |
+| Workspace isolation | Laravel resolves and authorizes Workspace-owned resources within an accessible Workspace or Project scope. |
+| Reliable domain changes | Laravel validation, authorization, database constraints, transactions, and concurrency protection preserve invariants. |
+| Simple deployment | Frontend, Laravel web process, worker process, relational database, and external providers remain independently deployable components. |
+| Framework alignment | Standard Laravel and Next.js patterns are preferred before introducing custom abstractions. |
+| Incremental delivery | Features are implemented and verified as small vertical slices from UI through persistence. |
+
+---
+
+## Responsibility Boundaries
+
+### Next.js frontend
+
+The frontend owns:
+
+- Routes, pages, and layouts
+- Forms and user interaction
+- Loading, empty, success, and failure states
+- Client-side presentation validation
+- API requests
+- Displaying actions the current User appears permitted to perform
+
+The frontend is not an authorization boundary. Hiding an action does not grant or remove permission.
+
+### Laravel backend
+
+The backend owns:
+
+- Authentication and session management
+- Workspace and Project isolation
+- Canonical authorization
+- Canonical input validation
+- Business rules and invariants
+- Transactions and persistence
+- Invitation security
+- Archive and restore rules
+- Background-work dispatch
+- Canonical JSON responses
+
+Laravel is the final authority for every domain read and mutation.
+
+### Database
+
+The database supports:
+
+- Referential integrity
+- Uniqueness where appropriate
+- Atomic transactions
+- Persistent domain state
+
+The database does not replace application authorization or cross-record business rules that cannot be expressed safely as constraints.
+
+---
+
+## Authentication and Session Flow
+
+The current authentication strategy uses Google OAuth, Laravel Socialite, and Laravel Sanctum.
+
+```mermaid
+sequenceDiagram
+    participant U as User
+    participant F as Next.js Frontend
+    participant A as Laravel API
+    participant G as Google Identity
+
+    U->>F: Select Google sign-in
+    F->>A: Open Google authentication endpoint
+    A->>G: Redirect for identity verification
+    G->>A: Return verified identity result
+    A->>A: Resolve or confirm local User
+    A->>A: Create authenticated session
+    A->>F: Redirect User to frontend
+```
+
+Subsequent API requests use the authenticated browser session.
+
+State-changing requests use Laravel's CSRF protection.
+
+Sanctum's stateful SPA authentication requires the frontend and API deployment to use compatible first-party domains, cookie settings, and CORS settings.
+
+Bearer-token authentication is not required for the MVP first-party browser client.
+
+---
+
+## Standard Application Request Flow
+
+```mermaid
+sequenceDiagram
+    participant U as User
+    participant F as Next.js Frontend
+    participant A as Laravel API
+    participant D as Database
+
+    U->>F: Perform an action
+    F->>A: Send JSON request
+    A->>A: Authenticate session and verify request security
+    A->>A: Resolve the resource within an accessible scope
+    A->>A: Authorize the operation
+    A->>A: Validate and normalize input
+    A->>D: Read or apply the domain change
+    D-->>A: Return the result
+    A-->>F: Return canonical JSON response
+    F-->>U: Update the interface
+```
+
+Typical Laravel mechanisms may include:
+
+- Middleware
+- Scoped route-model binding
+- Form Requests
+- Policies or gates
+- Controllers
+- Eloquent models
+- Database transactions
+- API Resources
+- Focused application actions for complex workflows
+
+The exact classes used belong in the relevant implementation specification or ticket.
+
+No custom repository layer, generic service layer, or alternative architectural framework is required by default.
+
+---
+
+## Background Email Flow
+
+```mermaid
+sequenceDiagram
+    participant A as Laravel API
+    participant D as Database
+    participant Q as Queue
+    participant W as Worker
+    participant E as Email Service
+
+    A->>D: Commit domain change
+    A->>Q: Enqueue email work after commit
+    W->>Q: Claim queued work
+    W->>D: Read committed data if needed
+    W->>E: Request email delivery
+```
+
+Architectural rules:
+
+- Temporary email failure must not undo a successful domain operation.
+- Work that depends on committed data must not run before the transaction succeeds.
+- Failed jobs must be inspectable and retryable.
+- Retrying an email must not repeat the underlying invitation or Task assignment.
+
+---
+
+## Workspace Isolation and Authorization
+
+Workspace isolation is the primary application security boundary.
+
+### Required principles
+
+- Every Workspace-owned resource is traceable to one Workspace.
+- A User may access only Workspaces they belong to.
+- Regular Members may access only Projects they have joined.
+- The Workspace Owner may access all Projects and Tasks in that Workspace.
+- Project Manager privileges apply only to the managed Project.
+- Task assignees must be eligible Members of the relevant Workspace and Project.
+- Record identifiers from the frontend are never trusted without scope and permission checks.
+- Cross-Workspace access attempts are rejected and covered by automated tests.
+
+The application currently uses Workspace-scoped rows in a shared application database. Moving to a separate-database or separate-schema tenancy model would be a major architectural change and requires an ADR.
+
+### Role boundary
+
+Workspace roles are:
+
+- **Owner**
+- **Member**
+
+Project Manager is a Project-level responsibility, not another Workspace role.
+
+Detailed permissions remain defined by `docs/MVP.md`.
+
+---
+
+## Conceptual Domain Model
+
+This diagram describes domain relationships. It does not prescribe physical tables, foreign-key columns, or pivot-model names.
+
+```mermaid
+erDiagram
+    USER ||--o{ WORKSPACE_MEMBERSHIP : participates_through
+    WORKSPACE ||--o{ WORKSPACE_MEMBERSHIP : contains
+    WORKSPACE ||--o{ INVITATION : issues
+    WORKSPACE ||--o{ PROJECT : contains
+    USER ||--o{ PROJECT_MEMBERSHIP : participates_through
+    PROJECT ||--o{ PROJECT_MEMBERSHIP : contains
+    USER ||--o{ PROJECT : manages
+    PROJECT ||--o{ TASK : contains
+    USER ||--o{ TASK : creates
+    USER o|--o{ TASK : is_assigned
+```
+
+### Domain invariants
+
+- Every Workspace has exactly one Owner.
+- Every active Project has exactly one Project Manager.
+- A Project Manager belongs to the Workspace and Project.
+- A Task belongs to one Project.
+- A Task creator is preserved historically.
+- A Task may be unassigned.
+- An assignee belongs to the Workspace and Project.
+- Membership is not duplicated within the same scope.
+- Invitation acceptance is single-use.
+- Archive and restore operations preserve valid parent-child state.
+
+The physical representation of these relationships belongs in feature specifications and migrations.
+
+---
+
+## Data Integrity and Concurrency
+
+Database constraints and Laravel business rules work together.
+
+Use transactions when partial completion would violate a domain invariant, including operations such as:
+
+- Creating a Workspace and its initial ownership
+- Transferring Workspace ownership
+- Creating a Project and establishing its initial Manager
+- Replacing a Project Manager
+- Accepting an invitation
+- Removing a Member and clearing invalid assignments
+- Archiving or restoring related resources
+
+Concurrency-sensitive operations require an atomic strategy so simultaneous requests cannot create:
+
+- Multiple Workspace Owners
+- An active Project without exactly one Manager
+- Duplicate invitation acceptance
+- Duplicate membership
+- Invalid archive restoration
+
+This overview does not prescribe exact indexes, locks, columns, or transaction classes.
+
+---
+
+## Archive and Restore
+
+Archiving is a product state, not permanent deletion.
+
+Architectural requirements:
+
+- Archived Workspaces, Projects, and Tasks remain stored.
+- Archived resources are excluded from normal active views.
+- Normal update operations cannot edit archived resources.
+- Authorized restoration remains possible.
+- A child cannot be restored while its parent remains archived.
+- Historical membership, authorship, and invitation information remains available.
+
+This overview does not prescribe:
+
+- A specific archive column
+- Laravel `SoftDeletes`
+- A separate archive table
+- A particular query-scope implementation
+
+The selected implementation must match `docs/MVP.md`.
+
+---
+
+## Invitation Security
+
+Invitation links are security-sensitive capabilities.
+
+The implementation must provide:
+
+- Secure, unguessable tokens
+- Single-use acceptance
+- Expiration and revocation
+- Case-insensitive email matching
+- Verification that the accepting User has the invited email
+- Protection against duplicate or concurrent acceptance
+- Rate limiting
+- Safe logging that does not expose usable tokens
+
+The token format, hashing mechanism, persistence representation, and endpoint design belong in the invitation specification.
+
+---
+
+## Frontend State and API Access
+
+Shared frontend API utilities should handle common transport concerns such as:
+
+- Backend origin
+- Session credentials
+- CSRF initialization
+- JSON parsing
+- Validation errors
+- Authentication failures
+
+State should use the simplest suitable location:
+
+- URL state for filters and navigable views
+- Component state for temporary interface state
+- Shared application state for the selected Workspace when needed
+- Laravel for persisted domain state
+
+This overview does not select a frontend state-management library or prescribe a permanent feature-folder structure.
+
+---
+
+## Testing and Verification
+
+### Backend priorities
+
+Automated tests must cover:
+
+- Authentication and CSRF behavior
+- Workspace and Project isolation
+- Owner, Project Manager, Project Member, and outsider permissions
+- Invitation lifecycle and single use
+- Ownership and Project Manager transitions
+- Member removal and Task unassignment
+- Archive and restore rules
+- Task assignment and status rules
+- Failure and concurrency-sensitive paths
+
+Most domain behavior should be verified through PHPUnit feature tests.
+
+### Frontend baseline
+
+The current required frontend checks are:
+
+```text
+npm run lint
+npm run build
+```
+
+Additional frontend or end-to-end tools require an approved need rather than architectural symmetry alone.
+
+### End-to-end trace
+
+Each feature should be traceable through:
+
+```text
+User action
+→ frontend
+→ API
+→ authentication and request security
+→ scoped resource resolution
+→ authorization
+→ validation
+→ domain change
+→ response
+→ interface update
+```
+
+---
+
+## Operability
+
+The target production system requires:
+
+- HTTPS
+- Secure session-cookie configuration
+- Compatible frontend and backend origins
+- Environment-managed secrets
+- Health checks
+- Application and failed-job logging
+- A continuously available worker when queued work is enabled
+- Controlled database migrations
+- Database backups and a tested restore procedure
+- Protection against accidental production test seeding
+
+Specific observability and hosting products remain open decisions.
+
+---
+
+## Deployment View
+
+This is an environment-neutral target view. Environment-specific details should be added when hosting is selected.
+
+```mermaid
+flowchart TB
+    B[User Browser]
+    FH[Frontend Runtime or Hosting]
+    AW[Laravel Web Process]
+    WK[Laravel Worker Process]
+    DB[(Managed Relational Database)]
+    QB[(Queue Backend)]
+    ID[Google Identity]
+    EM[Transactional Email Service]
+
+    B -->|Loads frontend| FH
+    B -->|HTTPS API requests| AW
+    AW --> DB
+    AW --> QB
+    WK --> QB
+    WK --> DB
+    AW --> ID
+    WK --> EM
+```
+
+The Laravel web and worker processes deploy from the same backend codebase.
+
+The queue backend may be provided by the relational database or by separate infrastructure.
+
+---
+
+## Known Risks and Technical Debt
+
+| Risk or debt | Impact | Mitigation |
+|---|---|---|
+| Cross-Workspace data leakage | Critical security failure | Scope resource queries, centralize authorization, and test malicious cross-Workspace identifiers. |
+| Cookie, CORS, or domain misconfiguration | Users cannot authenticate, or session security is weakened | Verify Sanctum stateful domains, cookie settings, HTTPS, and credentialed CORS in each environment. |
+| Concurrent ownership, Manager, or invitation operations | Domain invariants may be broken | Use transactions, database constraints, and an atomic concurrency strategy. |
+| Queue or email-provider outage | Required emails are delayed | Keep domain changes independent, retry failed jobs, and expose operational failures. |
+| Documentation and implementation drift | Agents and developers implement contradictory behavior | Treat MVP, architecture, specs, tickets, tests, and ADRs as distinct sources with clear ownership. |
+| Frontend Workspace role type currently includes `admin` | Current code conflicts with the approved Owner/Member role model | Remove `admin` during the relevant implementation ticket and cover the response shape with tests. |
+
+---
+
+## Open Decisions
+
+These decisions are deliberately not fixed by this overview:
+
+- Production frontend and backend hosting
+- Production relational database vendor
+- Queue backend
+- Cache backend
+- Transactional email provider
+- Exact database schema and column names
+- Physical representation of Workspace ownership
+- Physical representation of Project Manager assignment
+- Physical representation of archive state
+- Physical representation of the last active Workspace
+- Frontend state-management library
+- Additional frontend folder organization
+- Public API versioning
+- Whether Redis becomes necessary
+- Deployment scaling and redundancy targets
+- Formal performance and availability targets
+
+An open decision becomes an ADR only when it is architecturally significant, difficult to reverse, surprising, or risky.
+
+---
+
+## Deferred Architecture
+
+MVP 1 does not include:
+
+- Subscription billing
+- Trial enforcement
+- Public third-party API
+- Mobile applications
+- Real-time collaboration
+- WebSockets
+- File attachments
+- Search infrastructure
+- Analytics pipeline
+- Event sourcing
+- Microservices
+- Multi-region deployment
+
+These require approved product changes before architectural design begins.
+
+---
+
+## Architecture Guardrails
+
+1. Laravel remains authoritative for validation, authorization, and business rules.
+2. Every domain request preserves Workspace isolation.
+3. Standard Laravel and Next.js conventions are preferred over custom frameworks.
+4. Small end-to-end feature slices are preferred over speculative infrastructure.
+5. Multi-record invariants use transactions and appropriate concurrency protection.
+6. Deferred work does not depend on uncommitted state.
+7. New dependencies and structural layers require approval.
+8. Hard-to-reverse decisions are recorded through ADRs.
+9. MVP behavior, architecture, specifications, implementation, and tests remain consistent.
+10. Billing architecture remains deferred beyond MVP 1.

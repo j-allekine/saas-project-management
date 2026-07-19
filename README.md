@@ -77,4 +77,7 @@ npm run build
 
 - [Domain language](CONTEXT.md)
 - [Architecture decisions](docs/adr/)
-- [Active Workspace onboarding spec](.scratch/workspace-onboarding/spec.md)
+- [MVP scope](docs/MVP.md)
+- [Architecture overview](docs/architecture/OVERVIEW.md)
+- [Domain language](CONTEXT.md)
+- [Architecture decisions](docs/adr/)

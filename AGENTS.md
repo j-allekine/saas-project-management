@@ -9,13 +9,17 @@
 
 ## Workflow ownership
 
-- The Matt Pocock sequence `/grill-with-docs` → `/to-spec` → `/to-tickets` → `/implement` owns process sequencing.
-- `/implement` includes its formal `/code-review`; invoke `/code-review` directly only when explicitly requested outside an `/implement` run.
-- The approved spec or ticket owns required behavior and scope.
+- Use the lightest workflow that safely fits the change.
+- Small, clear, low-risk changes may proceed from an approved issue or prompt directly to `/implement`.
+- Use `/grill-with-docs` when requirements, business rules, constraints, or important decisions are unclear.
+- Use `/to-spec` when the change spans multiple behaviors, components, or significant decisions.
+- Use `/to-tickets` only when an approved specification must be divided into multiple independently implementable slices.
+- Use the full `/grill-with-docs` → `/to-spec` → `/to-tickets` → `/implement` sequence for high-risk work involving authentication, authorization, Workspace isolation, payments, destructive operations, sensitive data, or major architectural changes.
+- The approved prompt, issue, specification, or ticket owns required behavior and scope.
 - For backend work, `backend/AGENTS.md` and Laravel Boost own Laravel conventions and tools and override generic skill heuristics.
 - Laravel sub-agent briefs must direct reviewers to the applicable `backend/AGENTS.md` and Laravel Boost guidance, loading only the relevant sections rather than preloading entire guidance files.
-- The Lightweight Learning Overlay adds learning behavior without replacing skill workflows.
-- Follow `.agents/guidelines/implementation-workflow.md` for ticket implementation and all formal code-review invocations.
+- The Lightweight Learning Overlay adds learning behavior without replacing the selected workflow.
+- Follow `.agents/guidelines/implementation-workflow.md` for `/implement` runs and all formal code-review invocations.
 
 ## Project records
 
@@ -24,6 +28,12 @@
 - Publish new specs and tickets to GitHub Issues.
 - Existing `.scratch/<feature>/` records remain authoritative until explicitly migrated; do not duplicate them automatically.
 - Do not create unrelated documentation.
+- `docs/MVP.md` owns approved MVP 1 scope and product behavior.
+- `docs/architecture/OVERVIEW.md` owns stable system architecture and boundaries.
+- Read only the relevant sections of these documents when creating, changing, or reviewing product behavior, architecture, authorization, Workspace isolation, data relationships, or other cross-cutting behavior.
+- Do not read them for general Q&A, concept explanations, formatting changes, or unrelated localized work.
+- If the relevant content was already read during the current task and the files have not changed, reuse the loaded context instead of reading them again.
+- Feature specs and tickets may add implementation detail but must not contradict these documents.
 
 ## Agent skills
 
@@ -39,11 +49,12 @@ Use the default Matt Pocock triage vocabulary. See `docs/agents/triage-labels.md
 
 Use the single-context domain layout. See `docs/agents/domain.md`.
 
-## Lightweight Learning Overlay
+## Learning Overlay
 
-- Explain unfamiliar concepts and meaningful decisions when they first appear.
-- After focused checks, explain the end-to-end data flow in plain language: user action → frontend → API → validation and authorization → database or session → response → UI. Link the important files and relevant starting lines so the learner can trace the flow independently.
-- Include one important failure, security, isolation, or integrity path in that explanation.
-- Require one meaningful, low-risk learner-owned change per feature, not per implementation slice. The learner runs the relevant focused check and explains why the result is expected.
-- Use a deeper ownership review for authentication and authorization, tenant or Workspace isolation, payments, inventory or financial transactions, destructive operations, and major architectural changes.
-- Handoffs preserve completed work, decisions, unresolved issues, learning state, and the exact next step. Do not repeat completed learning checkpoints unless implementation materially changed.
+- Briefly explain unfamiliar concepts and important decisions when they first appear.
+- Keep specifications, tickets, plans, reviews, commands, and test results concise and technical.
+- After implementation, give a short summary of:
+  - what changed;
+  - how the main flow works;
+  - one important risk or protection;
+  - the key files involved.
